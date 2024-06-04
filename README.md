@@ -5,7 +5,7 @@ Saves individual videos and timelapses for CCTV camera AXIS 1375-E
 ## Step 1: Clone the Repository
 Clone the `axis-video` repository from its source:
 ```
-https://github.com/ale-tenorio/axis-video.git
+git clone https://github.com/ale-tenorio/axis-video.git
 ```
 ## Step 2: Navigate to the Project Directory
 Change your currnet directory to the project's root directory:
