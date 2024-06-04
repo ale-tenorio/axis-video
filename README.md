@@ -24,7 +24,7 @@ source venv/bin/activate  # On Windows, use 'venv\Scripts\activate'
 python -m venv venv
 source venv/bin/activate  # On Windows, use 'venv\Scripts\activate'
 ```
-# Step 4. Install the required packages
+## Step 4. Install the required packages
 ```
 pip install -r requirements.txt
 ```
