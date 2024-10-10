@@ -44,9 +44,10 @@ def store_rgb_in_csv(rgb_value, csv_file='rgb_values.csv'):
         # Write the new row with ID, timestamp, and RGB
         writer.writerow([id_counter, timestamp, rgb_value])
 
+rtsp_url = 'rtsp://root:AxiSqsad4!@192.168.0.90/axis-media/media.amp?resolution=1920x1080'
 
 # Start video capture from webcam (usually index 0)
-cap = cv2.VideoCapture(0)
+cap = cv2.VideoCapture(rtsp_url)
 
 # Check if the webcam is opened correctly
 if not cap.isOpened():
@@ -70,15 +71,17 @@ while True:
     frame_height, frame_width = frame.shape[:2]
 
     # Define the window size dynamically (25% of the frame size)
-    window_width = int(frame_width * 0.5)
-    window_height = int(frame_height * 0.5)
+    #window_width = int(frame_width * 0.25)
+    #window_height = int(frame_height * 0.25)
+    window_width = 500
+    window_height = 500
 
     # Calculate the top-left corner of the window to center it
     x = (frame_width - window_width) // 2
     y = (frame_height - window_height) // 2
 
     # Draw a rectangle around the ROI (for visualization)
-    cv2.rectangle(frame, (x, y), (x + window_width, y + window_height), (0, 255, 0), 2)
+    cv2.rectangle(frame, (x, y), (x + window_width, y + window_height), (0, 0, 255), 2)
 
     # Get the average RGB color from the ROI
     avg_color = get_average_rgb_from_roi(frame, x, y, window_width, window_height)
@@ -93,7 +96,7 @@ while True:
 
     # Display the remaining time as a countdown timer on the frame
     timer_text = f"Time left: {remaining_time}s"
-    cv2.putText(frame, timer_text, (30, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 255), 2)
+    cv2.putText(frame, timer_text, (30, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 255), 2)
 
     # Display the resulting frame
     cv2.imshow('Live Capture - Timer: 10s', frame)
