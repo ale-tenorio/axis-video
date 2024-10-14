@@ -2,7 +2,7 @@ import subprocess
 import threading
 import time
 from datetime import datetime
-import os
+import os, sys
 import easygui
 from pymediainfo import MediaInfo
 import pandas as pd
@@ -100,7 +100,56 @@ for track in media_info.tracks:
         metadata["duration_ms"] = track.duration
 
 
-metadata["description"] = easygui.enterbox("Enter a description for the video:")
+title = "Collecting new video information of {}".format(metadata["file_name"][0])
+same_angle = easygui.ynbox('Same camera position as last time?', title, ('Yes', 'No'))
+if same_angle == False:
+    msg = "Type rotation values"
+    fieldNames = ["Pitch", "Yaw"]
+    fieldValues = easygui.multenterbox(msg, title, fieldNames)
+    if fieldValues is None:
+        sys.exit(0)
+    # make sure that none of the fields were left blank
+    while 1:
+        errmsg = ""
+        for i, name in enumerate(fieldNames):
+            if fieldValues[i].strip() == "":
+                errmsg += "{} is a required field.\n\n".format(name)
+        if errmsg == "":
+            break  # no problems found
+        fieldValues = easygui.multenterbox(errmsg, title, fieldNames, fieldValues)
+        if fieldValues is None:
+            break
+    metadata["Pitch"] = fieldValues[0]
+    metadata["Yaw"] = fieldValues[1]
+else:
+    metadata["Pitch"] = existing_df["Pitch"].iloc[-1]
+    metadata["Yaw"] = existing_df["Yaw"].iloc[-1]
+
+extra_light = easygui.ynbox('Is there added light?', title, ('Yes', 'No'))
+metadata["Light"] = extra_light
+if extra_light == True:
+    msg = "Type angle in relation to camera"
+    fieldNames = ["Light angle"]
+    fieldValues = easygui.multenterbox(msg, title, fieldNames)
+    if fieldValues is None:
+        sys.exit(0)
+    # make sure that none of the fields were left blank
+    while 1:
+        errmsg = ""
+        for i, name in enumerate(fieldNames):
+            if fieldValues[i].strip() == "":
+                errmsg += "{} is a required field.\n\n".format(name)
+        if errmsg == "":
+            break  # no problems found
+        fieldValues = easygui.multenterbox(errmsg, title, fieldNames, fieldValues)
+        if fieldValues is None:
+            break
+    metadata["Light angle"] = fieldValues[0]
+
+added_seeding = easygui.ynbox('Is there seeding?', title, ('Yes', 'No'))
+metadata["Seeding"] = added_seeding
+
+metadata["description"] = easygui.enterbox("Enter a description for the video:", title)
 
 metadata_list.append(metadata)
 
