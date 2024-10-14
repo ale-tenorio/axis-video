@@ -1,4 +1,6 @@
 import subprocess
+import threading
+import time
 from datetime import datetime
 import os
 import easygui
@@ -7,7 +9,8 @@ import pandas as pd
 
 # Define the RTSP stream URL and output file
 rtsp_url = 'rtsp://root:AxiSqsad4!@192.168.0.90/axis-media/media.amp?resolution=1920x1080'
-duration = 5  # Record for 10 seconds
+duration = 60  # Time in seconds
+
 
 def record_rtsp_stream(rtsp_url, output_file, duration, title):
     """
@@ -17,20 +20,32 @@ def record_rtsp_stream(rtsp_url, output_file, duration, title):
     rtsp_url (str): The RTSP URL of the camera stream.
     output_file (str): The file path where the video will be saved.
     duration (int): The duration in seconds for which to record the video.
-    ffmpeg_path (str): The path to the FFmpeg executable.
+    title (str): The title metadata for the video.
     """
-    # Use subprocess to call FFmpeg with the specified duration
-    subprocess.run([
-        r'C:\ffmpeg\bin\ffmpeg.exe',
-        '-i', rtsp_url,
-        '-c', 'copy',
-        '-c:v', 'libx264',  # Encode video with H.264 codec
-        '-t', str(duration),
-        '-metadata', f'title={title}',  # Set the title metadata
-        output_file
-    ])
 
-    print(f"Video recording complete and saved as '{output_file}'")
+    # Function to run the FFmpeg command
+    def run_ffmpeg():
+        subprocess.run([
+            r'C:\ffmpeg\bin\ffmpeg.exe',
+            '-rtsp_transport', 'tcp',
+            '-i', rtsp_url,
+            '-c:v', 'libx264',
+            #'-ss', '00:00:05',  # Skip the first second to avoid initial freezing
+            '-preset', 'veryfast',
+            '-t', str(duration),
+            '-metadata', f'title={title}',
+            '-r', '60',
+            '-fps_mode', 'cfr',
+            '-flags', '+global_header',
+            output_file
+        ])
+
+    # Start the FFmpeg recording in a separate thread
+    ffmpeg_thread = threading.Thread(target=run_ffmpeg)
+    ffmpeg_thread.start()
+    ffmpeg_thread.join()
+
+    print(f"\nVideo recording complete and saved as '{output_file}'")
 
 # Create a folder named "videos" if it doesn't exist
 output_folder = 'videos'
