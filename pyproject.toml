@@ -1,0 +1,32 @@
+[project]
+name = "axis-video"
+version = "0.1.0"
+description = "Saves individual videos and timelapses for CCTV camera AXIS 1375-E"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+
+dependencies = [
+    "easygui==0.98.3",
+    "numpy>=2.0",
+    "opencv-python>=4.10.0.84",
+    "pandas>=2.2.2",
+    "pymediainfo==6.1.0",
+    "python-dateutil>=2.9.0.post0",
+    "pytz>=2024.1",
+    "six>=1.16.0",
+    "tzdata>=2024.1",
+]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = [
+    "create_timelapse",
+    "create_video",
+    "make_timelapse",
+    "make_video",
+    "white_balance_value",
+]
