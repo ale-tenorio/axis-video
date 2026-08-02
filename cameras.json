@@ -1,0 +1,59 @@
+{
+  "_comment": [
+    "Camera registry. Passwords are NOT stored here -- put them in .env and",
+    "reference the variable name with password_env.",
+    "",
+    "type 'network' cameras are recorded by the app over RTSP.",
+    "type 'game' cameras record independently to their own SD card; the app",
+    "only logs a clips.csv row so the footage can be matched to a run later.",
+    "",
+    "force_fps: 60 reproduces the historical behaviour (all runs before 2026 were",
+    "  logged at 60 fps). Set to null to keep the camera's native frame rate --",
+    "  recommended if the source is 25/30 fps, since forcing 60 duplicates frames",
+    "  and makes inter-frame timing unreliable for velocimetry.",
+    "crf: x264 quality, lower is better. 18 is visually near-lossless; the old",
+    "  script used the x264 default of 23.",
+    "",
+    "live_preview: show the camera in a window while it records. The preview is",
+    "  a second output of the same ffmpeg process -- one small image overwritten",
+    "  a few times a second -- so it opens no extra camera connection and adds",
+    "  no network traffic. Set false per camera if you want it off.",
+    "preview_fps / preview_width: how often and how large. Keep these low; they",
+    "  exist to let you see the flume, not to be a monitor feed."
+  ],
+  "cameras": [
+    {
+      "name": "AXIS-1375E",
+      "type": "network",
+      "rtsp_url": "rtsp://{user}:{password}@192.168.13.102/axis-media/media.amp?resolution=1920x1080",
+      "user": "root",
+      "password_env": "AXIS_1375E_PASSWORD",
+      "vapix_host": "192.168.13.102",
+      "force_fps": 60,
+      "crf": 18,
+      "roi": null,
+      "live_preview": true,
+      "preview_fps": 2,
+      "preview_width": 480
+    },
+    {
+      "name": "VivoTek-IT-9380-H-36mm",
+      "type": "network",
+      "rtsp_url": "rtsp://{user}:{password}@192.168.13.100:554/live1s1.sdp",
+      "user": "root",
+      "password_env": "VIVOTEK_9380_PASSWORD",
+      "vapix_host": null,
+      "force_fps": 60,
+      "crf": 18,
+      "roi": null,
+      "live_preview": true,
+      "preview_fps": 2,
+      "preview_width": 480
+    },
+    {
+      "name": "GameCam-01",
+      "type": "game",
+      "notes": "Independent SD-card recorder. Log clock offset each session."
+    }
+  ]
+}

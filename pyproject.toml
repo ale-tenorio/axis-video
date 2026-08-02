@@ -1,32 +1,31 @@
 [project]
 name = "axis-video"
-version = "0.1.0"
-description = "Saves individual videos and timelapses for CCTV camera AXIS 1375-E"
+version = "0.2.0"
+description = "Multi-camera recorder and experiment metadata logger for flume video"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 
 dependencies = [
-    "easygui==0.98.3",
-    "numpy>=2.0",
+    "numpy>=1.26.4",
     "opencv-python>=4.10.0.84",
-    "pandas>=2.2.2",
-    "pymediainfo==6.1.0",
-    "python-dateutil>=2.9.0.post0",
-    "pytz>=2024.1",
-    "six>=1.16.0",
-    "tzdata>=2024.1",
+    "pymediainfo>=6.1.0",
 ]
+
+[project.scripts]
+record-run = "axisvideo.main:main"
 
 [build-system]
 requires = ["setuptools>=68.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
+packages = ["axisvideo"]
 py-modules = [
     "create_timelapse",
     "create_video",
     "make_timelapse",
     "make_video",
+    "migrate_metadata",
     "white_balance_value",
 ]
