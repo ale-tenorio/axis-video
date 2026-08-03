@@ -39,11 +39,11 @@
     {
       "name": "VivoTek-IT-9380-H-36mm",
       "type": "network",
-      "rtsp_url": "rtsp://{user}:{password}@192.168.13.100:554/live1s1.sdp",
+      "rtsp_url": "rtsp://{user}:{password}@192.168.13.103:554/live1s1.sdp",
       "user": "root",
       "password_env": "VIVOTEK_9380_PASSWORD",
       "vapix_host": null,
-      "force_fps": 60,
+      "force_fps": 30,
       "crf": 18,
       "roi": null,
       "live_preview": true,

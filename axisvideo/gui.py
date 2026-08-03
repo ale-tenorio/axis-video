@@ -4,9 +4,11 @@ One window holds every field, pre-filled from the sticky defaults, so a run
 that differs from the last one by a single variable costs a single edit.
 """
 
+import subprocess
 import threading
 import time
 import tkinter as tk
+from pathlib import Path
 from tkinter import messagebox, ttk
 
 from .brightness import format_summary, frame_metrics
@@ -462,27 +464,26 @@ class RunForm:
             messagebox.showinfo("Preview", "No network cameras selected.")
             return
 
+        from .recorder import ffmpeg_path
+
         self.preview_button.configure(state="disabled")
-        self.preview_status.configure(text="grabbing frames…")
-        threading.Thread(target=self._preview_worker, args=(selected,), daemon=True).start()
+        self.preview_status.configure(text="opening live preview…")
 
-    def _preview_worker(self, cameras):
-        from .recorder import grab_preview
+        preview = LivePreview(selected, ffmpeg_path(), self.root)
+        preview.show()
 
-        for camera in cameras:
-            try:
-                frame = grab_preview(camera)
-                metrics = frame_metrics(frame, camera.roi_box())
-                self.root.after(0, self._show_preview, camera.name, metrics, None)
-            except Exception as exc:
-                self.root.after(0, self._show_preview, camera.name, None, str(exc))
-
-        self.root.after(0, self._preview_done)
+        # When the preview window is closed, apply metrics to the form.
+        for camera_name, m in preview.final_metrics.items():
+            self._show_preview(camera_name, m, None)
+        self._preview_done()
 
     def _show_preview(self, camera_name, metrics, error):
         widgets = self.camera_widgets[camera_name]
         if error:
             widgets["measured"].configure(text=f"⚠ {error[:40]}")
+            return
+
+        if metrics is None:
             return
 
         self.preview_metrics[camera_name] = metrics
@@ -674,6 +675,155 @@ class LiveMonitor:
         # the display. The recording threads are untouched.
         self.root.after(self.REFRESH_MS, self._tick)
         self.root.mainloop()
+
+
+class LivePreview:
+    """Continuous live feed window for adjusting camera positioning.
+
+    Launches one ffmpeg process per camera that streams frames into a temp PNG.
+    The window refreshes those images on a timer until the user closes it.
+    Closing kills all ffmpeg processes and optionally returns brightness metrics
+    from the last captured frame.
+    """
+
+    REFRESH_MS = 500
+
+    def __init__(self, cameras, ffmpeg_exe, parent):
+        self.cameras = cameras
+        self.ffmpeg_exe = ffmpeg_exe
+        self.parent = parent
+        self.processes = {}   # camera name -> subprocess.Popen
+        self.temp_paths = {}  # camera name -> Path
+        self.images = {}      # keep Tk PhotoImage refs alive
+        self.final_metrics = {}
+
+        import tempfile
+        self._temp_dir = Path(tempfile.mkdtemp(prefix="axisvideo-livepreview-"))
+
+    def _start_streams(self):
+        """Start an ffmpeg process per camera that overwrites a PNG continuously."""
+        _no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        for camera in self.cameras:
+            png_path = self._temp_dir / f"{camera.name}.png"
+            self.temp_paths[camera.name] = png_path
+
+            try:
+                url = camera.resolved_url()
+            except Exception:
+                continue
+
+            cmd = [
+                self.ffmpeg_exe,
+                "-rtsp_transport", "tcp",
+                "-i", url,
+                "-filter:v", f"fps={camera.preview_fps},scale={camera.preview_width}:-2",
+                "-f", "image2",
+                "-update", "1",
+                "-y",
+                str(png_path),
+            ]
+            try:
+                proc = subprocess.Popen(
+                    cmd,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=_no_window,
+                )
+                self.processes[camera.name] = proc
+            except FileNotFoundError:
+                pass
+
+    def _stop_streams(self):
+        """Kill all ffmpeg preview processes."""
+        for proc in self.processes.values():
+            try:
+                proc.kill()
+                proc.wait(timeout=5)
+            except Exception:
+                pass
+        self.processes.clear()
+
+        import shutil
+        shutil.rmtree(self._temp_dir, ignore_errors=True)
+
+    def _tick(self):
+        for camera in self.cameras:
+            name = camera.name
+            path = self.temp_paths.get(name)
+            label = self.panels.get(name)
+            if not path or not label or not path.exists():
+                continue
+            try:
+                image = tk.PhotoImage(file=str(path), master=self.root)
+            except tk.TclError:
+                continue
+            self.images[name] = image
+            label.configure(image=image, text="")
+
+        self.root.after(self.REFRESH_MS, self._tick)
+
+    def _on_close(self):
+        """Capture final brightness metrics, then close."""
+        try:
+            from .brightness import frame_metrics
+            import cv2
+            for camera in self.cameras:
+                path = self.temp_paths.get(camera.name)
+                if path and path.exists():
+                    frame = cv2.imread(str(path))
+                    if frame is not None:
+                        self.final_metrics[camera.name] = frame_metrics(
+                            frame, camera.roi_box()
+                        )
+        except Exception:
+            pass
+
+        self._stop_streams()
+        self.root.destroy()
+
+    def show(self):
+        """Open the preview window. Blocks until closed. Returns metrics dict."""
+        self.root = tk.Toplevel(self.parent)
+        self.root.title("Live Preview — close when positioning is correct")
+        self.root.minsize(540, 360)
+
+        style = ttk.Style(self.root)
+        style.configure("Hint.TLabel", foreground=MUTED)
+
+        outer = ttk.Frame(self.root, padding=10)
+        outer.pack(fill="both", expand=True)
+
+        ttk.Label(
+            outer,
+            text="Adjust camera positioning. Close this window when ready.",
+            font=("TkDefaultFont", 11, "bold"),
+        ).pack(anchor="w")
+
+        grid = ttk.Frame(outer)
+        grid.pack(fill="both", expand=True, pady=(8, 0))
+
+        self.panels = {}
+        for idx, camera in enumerate(self.cameras):
+            col = idx % 2
+            row = idx // 2
+            panel = ttk.LabelFrame(grid, text=camera.name, padding=4)
+            panel.grid(row=row, column=col, sticky="nsew", padx=4, pady=4)
+            grid.columnconfigure(col, weight=1)
+            grid.rowconfigure(row, weight=1)
+
+            img_label = ttk.Label(
+                panel, text="connecting…", style="Hint.TLabel",
+                anchor="center", width=40,
+            )
+            img_label.pack(fill="both", expand=True)
+            self.panels[camera.name] = img_label
+
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
+        self._start_streams()
+        self.root.after(self.REFRESH_MS, self._tick)
+        self.root.wait_window()
+
+        return self.final_metrics
 
 
 class PostRunDialog:
